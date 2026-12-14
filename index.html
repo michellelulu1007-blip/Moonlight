@@ -170,14 +170,35 @@ function describe(state){
 }
 const offline='Start Moonlight.cmd on the owner PC and allow local network access.'
 let hintVersion=0
+const gates={}
+function showStage(id,state,confirmed=false){
+ const input=el(id),notes=id==='pin',button=el(notes?'unlock':'publishButton')
+ const title=el(notes?'prompt':'target')
+ const bypass=state.fails>=3
+ gates[id]={expected:state.fails,stage:bypass?'bypass':'regular',ready:!bypass||confirmed}
+ title.textContent=bypass?'Bypass code required':notes?'Unlock editing':'Publish '+selected+'?'
+ let step=el(id+'Step')
+ if(!step){
+  step=document.createElement('button')
+  step.id=id+'Step';step.type='button';step.textContent='Use bypass code'
+  step.style.cssText='background:#ffdda0;color:#421017;margin:18px auto'
+  input.before(step)
+ }
+ step.onclick=()=>{showStage(id,state,true);input.focus()}
+ step.hidden=!bypass||confirmed
+ input.disabled=input.hidden=button.hidden=!step.hidden
+ input.value=''
+ if(!step.hidden)step.focus();else input.focus()
+}
 async function hint(id){
  const version=++hintVersion
  const label=document.querySelector('label[for="'+id+'"]')
- label.textContent='Enter four digits'
+ gates[id]=null;el(id).disabled=true;label.textContent='Checking attempts…'
  try{const state=await (await helper('attempts')).json();if(version===hintVersion)paintCount(id,state)}
  catch{if(version===hintVersion)label.textContent=offline}
 }
 function paintCount(id,state){
+ showStage(id,state,gates[id]?.stage==='bypass'&&gates[id].ready)
 
  const label=document.querySelector('label[for="'+id+'"]')
  label.textContent=describe(state)
@@ -193,17 +214,18 @@ function requestEdit(action){
 }
 el('auth').onsubmit=async e=>{
  e.preventDefault()
+ if(!gates.pin?.ready||el('unlock').disabled)return
  const pin=el('pin').value,action=pending
  el('pin').value=''
  if(!pin){el('err').textContent='Enter four digits.';return}
  hintVersion++
  el('unlock').disabled=true
  try{
-  const r=await helper('notes',{pin})
+  const r=await helper('notes',{pin,...gates.pin})
   if(!el('gate').open||pending!==action)return
   if(!r.ok){
    paintCount('pin',await r.json())
-   el('err').textContent=r.status===403?'Incorrect code.':''
+   el('err').textContent=r.status===403&&gates.pin.ready?'Incorrect code.':''
    el('pin').focus();return
   }
   pending=null
@@ -303,7 +325,7 @@ el('publish').onclose=()=>{el('publishPin').value=''}
 el('publishForm').onsubmit=async e=>{
  e.preventDefault()
  const status=selected,pin=el('publishPin').value
- if(el('availability').hidden||el('publishButton').disabled)return
+ if(!gates.publishPin?.ready||el('availability').hidden||el('publishButton').disabled)return
  hintVersion++
  el('publishPin').value=''
  el('publishButton').disabled=true
@@ -311,9 +333,9 @@ el('publishForm').onsubmit=async e=>{
  msg.textContent='Publishing…'
  for(const b of el('choices').children)b.disabled=true
  try{
- const r=await helper('status',{status,pin})
+ const r=await helper('status',{status,pin,...gates.publishPin})
  if(r.ok){el('publish').close();version++;showStatus(status);msg.textContent='Published. Visitors will see the change shortly.'}
- else if(r.status===403||r.status===429){
+ else if([403,409,429].includes(r.status)){
     const state=await r.json()
     paintCount('publishPin',state)
     msg.textContent=document.querySelector('label[for="publishPin"]').textContent
@@ -356,7 +378,15 @@ for(const item of [photo,large])item.onkeydown=e=>{
 }
 tab(null);openNote(0);refresh()
 el('lockScreen').prepend(document.querySelector('.brand img').cloneNode(true))
-try{lockScreen(Number(localStorage.getItem(lockKey)))}catch{}
+try{
+ const until=Number(localStorage.getItem(lockKey))
+ if(until>Date.now()){
+  lockScreen(until)
+  helper('attempts').then(r=>r.json()).then(state=>{
+   if(!state.until){localStorage.removeItem(lockKey);lockScreen(0)}
+  }).catch(()=>{})
+ }
+}catch{}
 window.addEventListener('storage',e=>{if(e.key===lockKey)lockScreen(Number(e.newValue))})
 setInterval(()=>{if(!document.hidden)refresh()},90000)
 
