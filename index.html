@@ -235,7 +235,27 @@ function setEditing(value){
  if(!value&&!el('notes').hidden){el('notes').hidden=true;el('access').hidden=true;el('nt').setAttribute('aria-pressed',false)};for(const field of ['title','body'])el(field).readOnly=!value
  el('access').textContent=value?'Lock editing':'Unlock editing'
 }
-const helper=(route,body={})=>fetch('http://127.0.0.1:49183/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Moonlight':'1'},body:JSON.stringify(body),signal:AbortSignal.timeout(route==='status'?45000:5000)})
+const service='https://moonlight-availability.ochrescarf21.chatgpt.site'
+let device
+function deviceId(){
+ if(!device){
+  const idKey='moonlight.device.v1'
+  try{device=localStorage.getItem(idKey)}catch{}
+  if(!device||!/^[a-f0-9-]{36}$/.test(device)){
+   device=crypto.randomUUID()
+   try{localStorage.setItem(idKey,device)}catch{}
+  }
+ }
+ return device
+}
+async function helper(route,body={}){
+ const {pin,status,expected,stage}=body
+ const response=await fetch(service+'/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:deviceId(),pin,status,expected,stage}),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+ if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Service unavailable')
+ if(route==='attempts'&&!response.ok)throw Error('Service unavailable')
+ if(route!=='attempts'&&response.ok&&(await response.clone().json()).ok!==true)throw Error('Verification failed')
+ return response
+}
 const lockKey='moonlight.lockUntil'
 let countdown
 let recoveryState, resumeAction, resumeStatus
@@ -282,7 +302,7 @@ function describe(state){
  const left=3-count%3
  return (count>=3?'Enter bypass code':'Enter passcode')+' · '+left+(left===1?' try left':' tries left')
 }
-const offline='Start Moonlight.cmd on the owner PC and allow local network access.'
+const offline='Could not reach Moonlight. Check your internet connection and try again.'
 let hintVersion=0
 const gates={}
 function showStage(id,state){
@@ -505,9 +525,9 @@ function showStatus(s){
 async function refresh(){
  const v=++version
  try{
- const r=await fetch('https://api.github.com/repos/michellelulu1007-blip/Moonlight/contents/status.txt?ref=availability',{cache:'no-store'})
+ const r=await fetch(service+'/status',{cache:'no-store',credentials:'omit'})
  if(!r.ok)throw Error()
- const s=atob((await r.json()).content).trim()
+ const s=(await r.json()).status
  if(!Object.hasOwn(colors,s)&&s!=='Not set')throw Error()
  if(v===version)showStatus(s)
  }catch{if(v===version)el('live').textContent='Status offline'}
@@ -539,8 +559,8 @@ el('publishForm').onsubmit=async e=>{
     paintCount('publishPin',state)
     msg.textContent=document.querySelector('label[for="publishPin"]').textContent
     el('publishPin').focus()
-   }else msg.textContent='Could not publish. Check GitHub sign-in.'
- }catch{msg.textContent='Owner PC required. Run Start Moonlight.cmd and allow local network access.'}
+   }else msg.textContent='Could not publish. Please try again.'
+ }catch{msg.textContent=offline}
  finally{el('publishButton').disabled=false;for(const b of el('choices').children)b.disabled=false;if(el('publish').open)document.querySelector('label[for="publishPin"]').textContent=msg.textContent}
 }
 const photo=el('photo'),zoom=el('zoom'),large=photo.cloneNode(true)
