@@ -107,6 +107,30 @@ dialog label{display:block;margin:12px 0;color:#ffda93;font-weight:bold}#recover
 #entry{min-height:180px;height:25vh}
 #today{color:#ffda93;margin:10px auto 0}
 @media(max-width:760px){#calendar:not([hidden]){grid-template-columns:1fr}nav{gap:8px;width:100%}nav button{min-width:0;padding:14px 5px;font-size:clamp(11px,3.4vw,17px);letter-spacing:0;flex:1}#at{flex:1.5}}
+
+main:has(#calendar:not([hidden])){width:min(1220px,96%);padding-top:20px}
+#calendar:not([hidden]){grid-template-columns:minmax(0,1fr) 245px}
+#dayPanel .row{margin-bottom:18px;color:#ffd18a}
+#year{font-size:32px}
+#days .dateBox{background:#421f20;border:1px solid #774339;border-radius:5px;display:flex;flex-direction:column;min-width:0;padding:4px}
+#days .dateBox:focus-within{border-color:#ffd18a}
+#days button{padding:4px;align-self:flex-start;min-width:30px}
+#days .holiday{font:600 12px/1.2 system-ui;color:#ffd18a;text-align:left;padding:3px;overflow-wrap:anywhere}
+#days textarea{min-height:56px;height:56px;flex:1;margin:0;resize:none;padding:4px;font:14px/1.25 system-ui}
+#holidayDetail{color:#ffda93;margin:8px 0}
+#calendar #dayPanel{min-width:0}
+@media(max-width:900px){
+ #calendar:not([hidden]){grid-template-columns:1fr}
+ #dayPanel{grid-row:1;display:grid;grid-template-columns:38% 1fr;gap:6px 14px}
+ #dayPanel .row{margin:0}
+ #dayPanel button{padding:6px}
+ #year{font-size:21px}
+ #dayPanel #entry{grid-column:2;grid-row:1/4;height:85px;min-height:60px;margin:0}
+ #dayName,#holidayDetail,#calendarSave{grid-column:1;font-size:12px;margin:0}
+ #days .dateBox{padding:1px}
+ #days .holiday{font-size:10px}
+ #calendar>div{padding:8px}
+}
 </style>
 
 <div id="lockScreen" hidden><form id="recovery" hidden><label for="bypass" id="attemptLabel"></label><input id="bypass" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required><button id="recover">Unlock</button><div id="feedback" role="status"></div></form><h2>Locked out</h2><strong id="duration"></strong><div id="remaining" role="timer"></div></div><main><div class="snapshot" id="photo" role="button" tabindex="0" aria-label="Enlarge photo" aria-haspopup="dialog"><img class="portrait" src="portrait.png" alt="ANRO avatar by the Christmas tree"></div>
@@ -119,7 +143,7 @@ dialog label{display:block;margin:12px 0;color:#ffda93;font-weight:bold}#recover
 <section id="calendar" hidden aria-label="Private calendar">
 <div><div class="row"><button id="prevMonth" aria-label="Previous month">◀</button><h2 id="month" aria-live="polite"></h2><button id="nextMonth" aria-label="Next month">▶</button></div>
 <div id="days"></div><button id="today">Today</button></div>
-<div id="dayPanel"><h2 id="dayName"></h2><textarea id="entry" aria-labelledby="dayName" placeholder="Add a reminder for this day…"></textarea><small id="calendarSave" role="status"></small></div></section>
+<div id="dayPanel"><div class="row"><button id="prevYear" aria-label="Previous year">◀</button><strong id="year"></strong><button id="nextYear" aria-label="Next year">▶</button></div><h2 id="dayName"></h2><div id="holidayDetail"></div><textarea id="entry" aria-labelledby="dayName" placeholder="Add a reminder for this day…"></textarea><small id="calendarSave" role="status"></small></div></section>
 <button id="access" hidden>Unlock editing</button>
 </main><dialog id="zoom" aria-label="Enlarged photo"></dialog><footer>STATUS <strong id="live" role="status">Loading…</strong></footer>
 <dialog id="publish"><form id="publishForm"><h2 id="target"></h2><label for="publishPin">Enter your status passcode</label><input type="password" id="publishPin" required maxlength="4" inputmode="numeric" autocomplete="off" autofocus><div class="row"><button type="button" id="back">Cancel</button><button id="publishButton">Publish</button></div></form></dialog>
@@ -304,46 +328,78 @@ function togglePanel(notes){
 }
 let day=new Date()
 const dayKey=d=>'moonlight.calendar.v1.'+[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')
+function holiday(d){
+ const m=d.getMonth()+1,n=d.getDate(),w=d.getDay(),week=Math.ceil(n/7)
+ const fixed={'1-1':"New Year's Day",'2-14':"Valentine's Day",'6-19':'Juneteenth','7-4':'Independence Day','10-31':'🎃 Halloween','11-11':'Veterans Day','12-24':'Christmas Eve','12-25':'🎄 Christmas','12-31':"New Year's Eve"}
+ if(w===1){
+  if(m===1&&week===3)return 'Martin Luther King Jr. Day'
+  if(m===2&&week===3)return "Presidents Day"
+  if(m===5&&n+7>31)return 'Memorial Day'
+  if(m===9&&week===1)return 'Labor Day'
+  if(m===10&&week===2)return 'Columbus Day'
+ }
+ if(m===11&&week===4&&w===4)return 'Thanksgiving'
+ return fixed[m+'-'+n]||''
+}
+function selectDate(d,box){
+ day=d
+ el('dayName').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})
+ el('holidayDetail').textContent=holiday(d)
+ el('entry').value=box.value
+ for(const b of el('days').querySelectorAll('button'))b.setAttribute('aria-pressed',b===box.parentNode.querySelector('button'))
+}
+function writeDay(d,text){
+ checkIdle()
+ if(!editing||el('calendar').hidden)return
+ try{
+  if(text)localStorage.setItem(dayKey(d),text)
+  else localStorage.removeItem(dayKey(d))
+  el('calendarSave').textContent='Saved in this browser'
+ }catch{el('calendarSave').textContent='Could not save this reminder.'}
+}
 function renderCalendar(){
  if(!editing||el('calendar').hidden)return
  const y=day.getFullYear(),m=day.getMonth(),now=new Date()
- const format=(d,opts)=>d.toLocaleDateString('en-US',opts)
- el('month').textContent=format(day,{month:'long',year:'numeric'})
- el('dayName').textContent=format(day,{weekday:'long',month:'short',day:'numeric'})
+ el('month').textContent=day.toLocaleDateString('en-US',{month:'long'})
+ el('year').textContent=y
  const grid=el('days')
  grid.replaceChildren()
  for(const name of ['Su','Mo','Tu','We','Th','Fr','Sa']){
   const cell=document.createElement('span');cell.textContent=name;grid.append(cell)
  }
- const entry=el('entry')
- entry.value='';entry.disabled=true
+ el('entry').disabled=true;el('entry').value=''
  try{
   for(let n=1;n<=new Date(y,m+1,0).getDate();n++){
-   const d=new Date(y,m,n),b=document.createElement('button')
+   const d=new Date(y,m,n),b=document.createElement('button'),cell=document.createElement('div'),box=document.createElement('textarea')
+   cell.className='dateBox'
+   if(n===1)cell.style.gridColumnStart=d.getDay()+1
    b.textContent=n
-   if(n===1)b.style.gridColumnStart=d.getDay()+1
    if(dayKey(d)===dayKey(now))b.setAttribute('aria-current','date')
    b.setAttribute('aria-pressed',n===day.getDate())
-   if(localStorage.getItem(dayKey(d)))b.className='filled'
-   b.onclick=()=>{day=d;renderCalendar()}
-   grid.append(b)
+   cell.append(b)
+   if(holiday(d)){
+    const tag=document.createElement('div');tag.className='holiday';tag.textContent=holiday(d);cell.append(tag)
+   }
+   box.id='dayBox'+n
+   box.setAttribute('aria-label',d.toDateString()+' '+holiday(d))
+   box.value=localStorage.getItem(dayKey(d))||''
+   box.onfocus=()=>selectDate(d,box)
+   b.onclick=()=>box.focus()
+   box.oninput=()=>{el('entry').value=box.value;writeDay(d,box.value)}
+   cell.append(box);grid.append(cell)
   }
-  entry.value=localStorage.getItem(dayKey(day))||''
-  entry.disabled=false
+  selectDate(day,el('dayBox'+day.getDate()))
+  el('entry').disabled=false
   el('calendarSave').textContent='Private · Saved in this browser'
- }catch{el('calendarSave').textContent='Browser storage unavailable.'}
+ }catch{grid.replaceChildren();el('calendarSave').textContent='Browser storage unavailable.'}
 }
 el('entry').oninput=()=>{
- checkIdle()
  if(!editing||el('calendar').hidden)return
- const text=el('entry').value
- try{
-  if(text)localStorage.setItem(dayKey(day),text)
-  else localStorage.removeItem(dayKey(day))
-  el('days').querySelector('[aria-pressed=true]').classList.toggle('filled',!!text)
-  el('calendarSave').textContent='Saved in this browser'
- }catch{el('calendarSave').textContent='Could not save this reminder.'}
+ el('dayBox'+day.getDate()).value=el('entry').value
+ writeDay(day,el('entry').value)
 }
+el('prevYear').onclick=()=>moveMonth(-12)
+el('nextYear').onclick=()=>moveMonth(12)
 function moveMonth(delta){
  const year=day.getFullYear(),month=day.getMonth()+delta
  day=new Date(year,month,Math.min(day.getDate(),new Date(year,month+1,0).getDate()))
