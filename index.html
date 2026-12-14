@@ -131,6 +131,17 @@ main:has(#calendar:not([hidden])){width:min(1220px,96%);padding-top:20px}
  #days .holiday{font-size:10px}
  #calendar>div{padding:8px}
 }
+
+#dateBar{display:flex;align-items:center;justify-content:space-between;gap:12px;grid-column:1/-1;grid-row:1;background:#221519;border-bottom:1px solid #754135}
+#dateBar strong{display:block;font-size:13px;color:#81ead7;text-transform:uppercase;letter-spacing:.14em;margin-bottom:4px}
+#todayDate{font-weight:bold;font-size:clamp(14px,2vw,21px)}
+#dateBar #today{margin:0;background:#ffda93;color:#421017;font-weight:bold;white-space:nowrap;padding:11px}
+#days .dateBox:has([aria-current=date]){border:2px solid #81ead7;background:#193633}
+#days [aria-current=date]{outline:none}
+#days [aria-current=date]:after{content:"Today";font:700 10px system-ui}
+#days button[aria-current=date]{flex-direction:column;gap:1px;padding:2px;width:100%}
+#dayName:before{content:"Selected date";display:block;color:#efb28c;font-size:12px;margin-bottom:5px}
+@media(max-width:900px){#dayPanel{grid-row:2}#dateBar #today{font-size:13px;padding:10px 7px}}
 </style>
 
 <div id="lockScreen" hidden><form id="recovery" hidden><label for="bypass" id="attemptLabel"></label><input id="bypass" type="password" inputmode="numeric" maxlength="4" autocomplete="off" required><button id="recover">Unlock</button><div id="feedback" role="status"></div></form><h2>Locked out</h2><strong id="duration"></strong><div id="remaining" role="timer"></div></div><main><div class="snapshot" id="photo" role="button" tabindex="0" aria-label="Enlarge photo" aria-haspopup="dialog"><img class="portrait" src="portrait.png" alt="ANRO avatar by the Christmas tree"></div>
@@ -140,9 +151,9 @@ main:has(#calendar:not([hidden])){width:min(1220px,96%);padding-top:20px}
 <section id="notes" hidden><aside><button id="add">＋ New note</button><div id="list"></div></aside>
 <article><input id="title" placeholder="Untitled note" aria-label="Note title"><textarea id="body" aria-label="Note text" placeholder="What do you want to remember?"></textarea><div class="row"><small id="saved" role="status"></small><button id="remove">Delete note</button></div></article></section>
 <section id="availability" hidden><h2>My availability</h2><p>Choose your current status.</p><div id="choices"></div><small><span id="result" role="status">Everyone can see your published status.</span></small></section>
-<section id="calendar" hidden aria-label="Private calendar">
+<section id="calendar" hidden aria-label="Private calendar"><div id="dateBar"><div><strong>Today</strong><time id="todayDate"></time></div><button id="today">Go to today</button></div>
 <div><div class="row"><button id="prevMonth" aria-label="Previous month">◀</button><h2 id="month" aria-live="polite"></h2><button id="nextMonth" aria-label="Next month">▶</button></div>
-<div id="days"></div><button id="today">Today</button></div>
+<div id="days"></div></div>
 <div id="dayPanel"><div class="row"><button id="prevYear" aria-label="Previous year">◀</button><strong id="year"></strong><button id="nextYear" aria-label="Next year">▶</button></div><h2 id="dayName"></h2><div id="holidayDetail"></div><textarea id="entry" aria-labelledby="dayName" placeholder="Add a reminder for this day…"></textarea><small id="calendarSave" role="status"></small></div></section>
 <button id="access" hidden>Unlock editing</button>
 </main><dialog id="zoom" aria-label="Enlarged photo"></dialog><footer>STATUS <strong id="live" role="status">Loading…</strong></footer>
@@ -343,7 +354,7 @@ function holiday(d){
 }
 function selectDate(d,box){
  day=d
- el('dayName').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})
+ el('dayName').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})
  el('holidayDetail').textContent=holiday(d)
  el('entry').value=box.value
  for(const b of el('days').querySelectorAll('button'))b.setAttribute('aria-pressed',b===box.parentNode.querySelector('button'))
@@ -360,6 +371,7 @@ function writeDay(d,text){
 function renderCalendar(){
  if(!editing||el('calendar').hidden)return
  const y=day.getFullYear(),m=day.getMonth(),now=new Date()
+ el('todayDate').textContent=now.toLocaleDateString('en-US',{dateStyle:'full'})
  el('month').textContent=day.toLocaleDateString('en-US',{month:'long'})
  el('year').textContent=y
  const grid=el('days')
