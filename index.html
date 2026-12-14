@@ -125,26 +125,46 @@ function setEditing(value){
  if(!value&&!el('notes').hidden){el('notes').hidden=true;el('access').hidden=true;el('nt').setAttribute('aria-pressed',false)};for(const field of ['title','body'])el(field).readOnly=!value
  el('access').textContent=value?'Lock editing':'Unlock editing'
 }
+const helper=(route,body={})=>fetch('http://127.0.0.1:49183/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Moonlight':'1'},body:JSON.stringify(body),signal:AbortSignal.timeout(route==='status'?45000:5000)})
+function describe(state){
+ if(state.until>Date.now())return 'Locked. Try again at '+new Date(state.until).toLocaleTimeString()+'.'
+ const count=state.until?0:state.fails
+ const left=3-count%3
+ return (count>=3?'Enter bypass code':'Enter passcode')+' · '+left+(left===1?' try left':' tries left')
+}
+const offline='Start Moonlight.cmd on the owner PC and allow local network access.'
+async function hint(id){
+ const label=document.querySelector('label[for="'+id+'"]')
+ label.textContent='Enter four digits'
+ try{label.textContent=describe(await (await helper('attempts')).json())}
+ catch{label.textContent=offline}
+}
 function requestEdit(action){
  checkIdle()
  if(editing)return action()
  pending=action
  el('pin').value='';el('err').textContent=''
- try{el('prompt').textContent=localStorage.getItem('moonlight.pin')?'Unlock editing':'Set a PIN for this browser'}
- catch{el('warning').textContent='Enable browser storage to edit.';return}
  el('gate').showModal()
+ hint('pin')
 }
-el('auth').onsubmit=e=>{
+el('auth').onsubmit=async e=>{
  e.preventDefault()
- const code=el('pin').value
- if(!/^[0-9]{4}$/.test(code)){el('err').textContent='Enter four digits.';return}
- const previous=localStorage.getItem('moonlight.pin')
- if(!previous)localStorage.setItem('moonlight.pin',code)
- const ok=!previous||previous===code
+ const pin=el('pin').value,action=pending
  el('pin').value=''
- if(!ok){el('err').textContent='Incorrect code. Try again.';el('pin').focus();return}
- const action=pending;pending=null
- el('gate').close();setEditing(true);action()
+ if(!/^[0-9]{4}$/.test(pin)){el('err').textContent='Enter four digits.';return}
+ el('unlock').disabled=true
+ try{
+  const r=await helper('notes',{pin})
+  if(!el('gate').open||pending!==action)return
+  if(!r.ok){
+   document.querySelector('label[for="pin"]').textContent=describe(await r.json())
+   el('err').textContent=r.status===403?'Incorrect code.':''
+   el('pin').focus();return
+  }
+  pending=null
+  el('gate').close();setEditing(true);action()
+ }catch{el('err').textContent=offline}
+ finally{el('unlock').disabled=false}
 }
 el('cancel').onclick=()=>el('gate').close()
 el('gate').onclose=()=>{pending=null;el('pin').value=''}
@@ -231,7 +251,7 @@ function choose(s){
  selected=s
  el('target').textContent='Publish '+s+'?'
  el('publishPin').value=''
- el('publish').showModal()
+ el('publish').showModal();hint('publishPin')
 }
 el('back').onclick=()=>el('publish').close()
 el('publish').onclose=()=>{el('publishPin').value=''}
@@ -244,9 +264,16 @@ el('publishForm').onsubmit=async e=>{
  msg.textContent='Publishing…'
  for(const b of el('choices').children)b.disabled=true
  try{
- const r=await fetch('http://127.0.0.1:49183/status',{method:'POST',headers:{'Content-Type':'application/json','X-Moonlight':'1'},body:JSON.stringify({status,pin}),signal:AbortSignal.timeout(45000)})
+ const r=await helper('status',{status,pin})
  if(r.ok){version++;showStatus(status);msg.textContent='Published. Visitors will see the change shortly.'}
- else msg.textContent=r.status===403?'Incorrect passcode.':r.status===429?'Try again in a few seconds.':'Could not publish. Check GitHub sign-in.'
+ else if(r.status===403||r.status===429){
+    const text=describe(await r.json())
+    msg.textContent=text
+    if(!el('availability').hidden&&!document.querySelector('dialog[open]')){
+     document.querySelector('label[for="publishPin"]').textContent=text
+     el('publish').showModal()
+    }
+   }else msg.textContent='Could not publish. Check GitHub sign-in.'
  }catch{msg.textContent='Owner PC required. Run Start Moonlight.cmd and allow local network access.'}
  finally{for(const b of el('choices').children)b.disabled=false}
 }
