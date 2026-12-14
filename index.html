@@ -160,16 +160,16 @@ function lockScreen(until){
  tick()
 }
 function describe(state){
- if(state.until>Date.now()){
-  if(state.fails===6)lockScreen(state.until)
-  return (state.fails===3?'Bypass available at ':'Locked until ')+new Date(state.until).toLocaleTimeString()+'.'
+ if(state.fails===6&&state.until>Date.now()){
+  lockScreen(state.until)
+  return 'Locked until '+new Date(state.until).toLocaleTimeString()+'.'
  }
  const count=state.fails===6?0:state.fails
  const left=3-count%3
  return (count>=3?'Enter bypass code':'Enter passcode')+' · '+left+(left===1?' try left':' tries left')
 }
 const offline='Start Moonlight.cmd on the owner PC and allow local network access.'
-let hintVersion=0, retryHint
+let hintVersion=0
 async function hint(id){
  const version=++hintVersion
  const label=document.querySelector('label[for="'+id+'"]')
@@ -178,12 +178,10 @@ async function hint(id){
  catch{if(version===hintVersion)label.textContent=offline}
 }
 function paintCount(id,state){
- clearTimeout(retryHint)
+
  const label=document.querySelector('label[for="'+id+'"]')
  label.textContent=describe(state)
- if(state.until>Date.now()&&state.fails===3){
-  retryHint=setTimeout(()=>{if(label.closest('dialog').open)hint(id)},state.until-Date.now()+100)
- }
+
 }
 function requestEdit(action){
  checkIdle()
