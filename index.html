@@ -58,7 +58,7 @@ main:not(:has(section:not([hidden])))+footer #live{font:bold clamp(28px,min(9.5v
 @media(min-width:651px) and (max-width:1150px){.portrait{width:min(17vw,20dvh)}}@media(max-height:650px){.portrait{width:min(16vw,11dvh)}}@media(max-height:550px) and (max-width:650px){main:not(:has(section:not([hidden]))){padding-top:60px}}@media(min-width:651px) and (max-aspect-ratio:3/2){.portrait{width:min(17vw,11dvh)}}@media(min-width:651px) and (max-height:650px){.portrait{width:min(15vw,17dvh)}}main .snapshot{pointer-events:auto;cursor:zoom-in;z-index:6}
 .snapshot:focus-visible{outline:3px solid white;outline-offset:5px}
 #zoom{position:fixed;inset:0;margin:auto;height:fit-content;padding:0;border:0;background:transparent;box-shadow:none;max-width:none;max-height:none;width:fit-content;overflow:visible}
-#zoom::backdrop{background:#140509db}
+#zoom::backdrop{background:transparent;transition:background .32s ease}#zoom.lit::backdrop{background:#140509db}@starting-style{#zoom.lit::backdrop{background:transparent}}@media(prefers-reduced-motion:reduce){#zoom::backdrop{transition:none}}
 #zoom .snapshot{position:relative;inset:auto;transform:none;cursor:zoom-out;pointer-events:auto;width:fit-content;padding:9px}
 #zoom .portrait{display:block;margin:auto;width:min(82vw,41dvh,500px);height:auto}
 #zoom .snapshot:after{top:-12px;bottom:auto;right:-10px;background:#fff8e5;border-radius:50%;width:34px;line-height:34px;text-align:center;font-size:25px}
@@ -221,8 +221,30 @@ large.removeAttribute('id')
 large.removeAttribute('aria-haspopup')
 large.setAttribute('aria-label','Close enlarged photo')
 zoom.append(large)
-photo.onclick=()=>zoom.showModal()
-zoom.onclick=()=>zoom.close()
+let moving=false
+function movePhoto(opening){
+ if(moving||opening===zoom.open)return
+ moving=true
+ if(opening)zoom.showModal()
+ const a=photo.querySelector('.portrait').getBoundingClientRect()
+ const b=large.querySelector('.portrait').getBoundingClientRect()
+ const dx=a.left+a.width/2-b.left-b.width/2
+ const dy=a.top+a.height/2-b.top-b.height/2
+ const scale=photo.querySelector('.portrait').offsetWidth/b.width
+ const duration=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:380
+ const frames=[{transform:'translate('+dx+'px,'+dy+'px) rotate(-10deg) scale('+scale+')'},{transform:'none'}]
+ photo.style.visibility='hidden'
+ const motion=large.animate(opening?frames:frames.reverse(),{duration,easing:'cubic-bezier(.22,.75,.26,1)',fill:'both'})
+ zoom.classList.toggle('lit',opening)
+ motion.finished.finally(()=>{
+  if(!opening){zoom.close();photo.style.visibility='';photo.focus({preventScroll:true})}
+  motion.cancel()
+  moving=false
+ })
+}
+photo.onclick=()=>movePhoto(true)
+zoom.onclick=()=>movePhoto(false)
+zoom.oncancel=e=>{e.preventDefault();movePhoto(false)}
 for(const item of [photo,large])item.onkeydown=e=>{
  if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)item.click()}
 }
