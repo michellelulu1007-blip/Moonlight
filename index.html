@@ -51,9 +51,9 @@ main:not(:has(section:not([hidden]))) h1{font-size:clamp(29px,min(8vw,8dvh),86px
 .motto{margin-top:2.4dvh}
 .snapshot{top:5dvh;left:4vw;padding:6px 6px 24px}
 .portrait{width:min(11vw,14dvh)}
-main:not(:has(section:not([hidden])))+footer{position:relative;min-height:50dvh;height:auto;flex-direction:column;justify-content:flex-end;padding-bottom:5dvh;gap:3dvh;background:radial-gradient(ellipse at center,#50151d,#24090e);border-top:3px double #e69f57;font-size:clamp(18px,2vw,32px);letter-spacing:.34em;font-weight:bold;text-align:center}
-main:not(:has(section:not([hidden])))+footer #live{font:bold clamp(28px,min(9.5vw,17dvh),170px)/1.05 'Courier New',monospace;letter-spacing:-.055em;text-transform:uppercase;color:var(--dot,#fff6d9);gap:.23em;text-shadow:0 5px #190408;max-width:96vw}
-#live i{width:.32em;height:.32em;flex-shrink:0}
+main:not(:has(section:not([hidden])))+footer{position:relative;min-height:50dvh;height:auto;flex-direction:column;justify-content:center;gap:3dvh;background:transparent;border:0;font-size:clamp(18px,2vw,32px);letter-spacing:.34em;font-weight:bold;text-align:center}
+main:not(:has(section:not([hidden])))+footer #live{font:bold clamp(28px,min(9.5vw,17dvh),170px)/1.05 'Courier New',monospace;letter-spacing:-.055em;text-transform:uppercase;color:var(--dot,#fff6d9);gap:.23em;text-shadow:none;max-width:96vw}
+#live i{display:none}
 @media(max-width:650px){.snapshot{left:3vw;padding:4px 4px 16px}.snapshot:before{height:12px;top:-5px}.snapshot:after{font-size:15px;line-height:16px}.portrait{width:min(13vw,5.4dvh)}.brand:before,.brand:after{width:12vw}.motto{font-size:10px}.brand{min-height:100px}}
 </style>
 
