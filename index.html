@@ -57,10 +57,11 @@ main:not(:has(section:not([hidden])))+footer #live{font:bold clamp(28px,min(9.5v
 @media(max-width:650px){.snapshot{left:3vw;padding:4px 4px 16px}.snapshot:before{height:12px;top:-5px}.snapshot:after{font-size:15px;line-height:16px}.portrait{width:min(19vw,12dvh)}.snapshot{left:5vw;top:4dvh}.brand:before,.brand:after{width:12vw}.motto{font-size:10px}.brand{min-height:100px}}
 @media(min-width:651px) and (max-width:1150px){.portrait{width:min(17vw,20dvh)}}@media(max-height:650px){.portrait{width:min(16vw,11dvh)}}@media(max-height:550px) and (max-width:650px){main:not(:has(section:not([hidden]))){padding-top:60px}}@media(min-width:651px) and (max-aspect-ratio:3/2){.portrait{width:min(17vw,11dvh)}}@media(min-width:651px) and (max-height:650px){.portrait{width:min(15vw,17dvh)}}main .snapshot{pointer-events:auto;cursor:zoom-in;z-index:6}
 .snapshot:focus-visible{outline:3px solid white;outline-offset:5px}
-#zoom{padding:0;border:0;background:transparent;box-shadow:none;max-width:none;max-height:none;width:auto;overflow:visible}
+#zoom{position:fixed;inset:0;margin:auto;height:fit-content;padding:0;border:0;background:transparent;box-shadow:none;max-width:none;max-height:none;width:fit-content;overflow:visible}
 #zoom::backdrop{background:#140509db}
-#zoom .snapshot{position:relative;inset:auto;transform:none;cursor:zoom-out;pointer-events:auto;padding:9px 9px 30px}
-#zoom .portrait{width:min(84vw,42dvh,500px);height:auto}
+#zoom .snapshot{position:relative;inset:auto;transform:none;cursor:zoom-out;pointer-events:auto;width:fit-content;padding:9px}
+#zoom .portrait{display:block;margin:auto;width:min(82vw,41dvh,500px);height:auto}
+#zoom .snapshot:after{top:-12px;bottom:auto;right:-10px;background:#fff8e5;border-radius:50%;width:34px;line-height:34px;text-align:center;font-size:25px}
 </style>
 
 <main><div class="snapshot" id="photo" role="button" tabindex="0" aria-label="Enlarge photo" aria-haspopup="dialog"><img class="portrait" src="portrait.png" alt="ANRO avatar by the Christmas tree"></div>
